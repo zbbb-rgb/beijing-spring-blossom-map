@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>北京春日赏花指南 · 26 处花事地图</title>
+<link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap">
+<style>
+  :root{
+    --ink:#22201c; --ink2:#3a372f; --muted:#8c8474; --line:#e6e0d4;
+    --paper:#fdfcf9; --desk:#eae6dc; --deep:#2f4f43; --pink:#c2707f; --gold:#c9a227;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink2);
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; display:flex; flex-direction:column; overflow:hidden;
+  }
+  /* ---------- 顶栏 ---------- */
+  header{
+    padding:16px 26px 0; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#fdfcf9,#fbf9f3);
+    display:flex; flex-direction:column; gap:12px; flex:0 0 auto;
+  }
+  .top{display:flex; align-items:flex-end; justify-content:space-between; gap:20px; flex-wrap:wrap;}
+  .brand h1{
+    font-family:"Noto Serif SC",serif; font-weight:600; font-size:23px;
+    letter-spacing:.14em; margin:0; color:var(--ink);
+  }
+  .brand h1 em{font-style:normal; color:var(--deep);}
+  .brand p{margin:7px 0 0; font-size:11.5px; color:var(--muted); letter-spacing:.16em;}
+  .searchbox{position:relative;}
+  .searchbox input{
+    width:236px; padding:9px 14px 9px 34px; font-size:12.5px; color:var(--ink2);
+    border:1px solid #ddd5c6; border-radius:999px; background:#fff; outline:none;
+    font-family:inherit; transition:.2s;
+  }
+  .searchbox input:focus{border-color:var(--deep); box-shadow:0 0 0 3px rgba(47,79,67,.07);}
+  .searchbox svg{position:absolute; left:12px; top:10px; opacity:.45;}
+  .toolbar{display:flex; align-items:center; gap:16px; padding-bottom:12px; flex-wrap:wrap;}
+  .chips{display:flex; gap:6px; flex-wrap:wrap; flex:1; min-width:0;}
+  .chip{
+    font-size:11.5px; padding:4px 11px; border-radius:999px; border:1px solid #e2dbcb;
+    background:#fff; color:#6d6555; cursor:pointer; white-space:nowrap; transition:.18s; letter-spacing:.02em;
+  }
+  .chip:hover{border-color:#c9c0ac; color:#3c3931;}
+  .chip.on{background:var(--deep); border-color:var(--deep); color:#fff;}
+  .chip.ghost{border-style:dashed; color:#8c8474; background:transparent;}
+  .chip.ghost:hover{border-color:var(--deep); color:var(--deep);}
+  select{
+    font-family:inherit; font-size:11.5px; color:#6d6555; padding:5px 8px;
+    border:1px solid #e2dbcb; border-radius:6px; background:#fff; outline:none; cursor:pointer;
+  }
+  .count{font-size:11px; color:var(--muted); letter-spacing:.08em;}
+  /* ---------- 主体三栏 ---------- */
+  .layout{flex:1; display:grid; grid-template-columns:308px 1fr 486px; min-height:0;}
+  /* 左：点位列表 */
+  .side{border-right:1px solid var(--line); overflow-y:auto; background:#fdfcf9;}
+  .side::-webkit-scrollbar{width:6px;}
+  .side::-webkit-scrollbar-thumb{background:#ded7c6; border-radius:3px;}
+  .side .hd{
+    position:sticky; top:0; z-index:2; padding:13px 18px 9px; font-size:10.5px;
+    letter-spacing:.18em; color:#a49b88; background:#fdfcf9; border-bottom:1px solid #f2eee2;
+  }
+  .card{padding:12px 16px 12px 18px; border-bottom:1px dashed #efe9db; cursor:pointer; position:relative; transition:.15s;}
+  .card:hover{background:#f8f5ed;}
+  .card.on{background:#f2efe3;}
+  .card.on::before{content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px; background:var(--deep); border-radius:0 3px 3px 0;}
+  .card .nm{font-family:"Noto Serif SC",serif; font-size:14.5px; font-weight:600; color:#2a2924; display:flex; align-items:center; gap:8px; letter-spacing:.03em;}
+  .card .nm .dot{width:7px; height:7px; border-radius:50%; flex:0 0 auto;}
+  .card .meta{font-size:11px; color:#948c7b; margin-top:5px; display:flex; gap:7px; align-items:center; flex-wrap:wrap;}
+  .card .meta .fl{font-weight:500;}
+  .card .meta .bl{color:#b3798a; white-space:nowrap;}
+  /* 中：地图 */
+  #map{min-height:0; background:#eef0ea; position:relative;}
+  .leaflet-tile{filter:saturate(.55) brightness(1.07) contrast(.96);}
+  .leaflet-control-attribution{font-size:9.5px !important; background:rgba(255,255,255,.7) !important;}
+  .mk{
+    width:18px; height:18px; border-radius:50%; background:#fff; border:3px solid var(--c);
+    box-shadow:0 1px 5px rgba(0,0,0,.28); transition:transform .18s, box-shadow .18s;
+  }
+  .mk:hover{transform:scale(1.3);}
+  .mk.on{transform:scale(1.45); box-shadow:0 0 0 6px rgba(47,79,67,.16), 0 0 0 1.5px rgba(47,79,67,.5), 0 1px 6px rgba(0,0,0,.3);}
+  #legend{
+    position:absolute; right:14px; bottom:18px; z-index:800; background:rgba(255,255,255,.94);
+    border-radius:6px; padding:9px 12px; box-shadow:0 2px 12px rgba(0,0,0,.12);
+    font-size:10px; color:#5c5648; backdrop-filter:blur(3px); cursor:pointer; user-select:none;
+  }
+  #legend b{display:flex; align-items:center; gap:6px; font-weight:600; font-size:10px; letter-spacing:.14em; color:#9a927f;}
+  #legend b em{font-style:normal; font-size:9px; color:#b7ae99;}
+  #legend .grid{display:grid; grid-template-columns:repeat(3,auto); gap:4px 13px; margin-top:7px;}
+  #legend .lgnote{grid-column:1/-1; font-size:9.5px; color:#a9a191; margin-top:5px; padding-top:5px; border-top:1px solid #f1ecdf; line-height:1.5;}
+  #legend.collapsed .grid{display:none;}
+  #legend i{width:6px; height:6px; border-radius:50%; display:inline-block; margin-right:5px;}
+  /* 右：文档页 */
+  .doc{border-left:1px solid var(--line); background:var(--desk); display:flex; flex-direction:column; min-height:0; position:relative;}
+  .tabs{display:flex; gap:2px; padding:8px 12px 0; background:var(--desk); border-bottom:1px solid #ded7c6; flex:0 0 auto;}
+  .tab{font-size:11.5px; padding:7px 13px; border-radius:6px 6px 0 0; color:#8c8474; cursor:pointer; letter-spacing:.05em; transition:.15s;}
+  .tab:hover{color:#4d4739;}
+  .tab.on{background:#fff; color:var(--deep); font-weight:600;}
+  .chart{width:100%; height:auto; display:block; margin:2px 0 6px;}
+  .chart text{font-family:"Noto Sans SC",sans-serif; fill:#8c8474;}
+  .hint{font-size:10.5px; color:#a9a191; margin:0 0 9px; letter-spacing:.02em; line-height:1.65;}
+  .cl{display:flex; flex-direction:column; gap:8px; margin-top:4px;}
+  .cli{border-left:2px solid #e5dcc6; padding:8px 11px; background:#faf8f1; border-radius:0 4px 4px 0; cursor:pointer; transition:.15s;}
+  .cli:hover{background:#f4f0e3; border-left-color:var(--deep);}
+  .cli b{font-size:12.5px; color:#2a2924; font-weight:600; letter-spacing:.02em;}
+  .cli span{font-size:10.5px; color:#9a9284; display:block; margin-top:3px; letter-spacing:.02em;}
+  .docbar{height:2px; background:#dcd6c6; flex:0 0 auto;}
+  .docbar i{display:block; height:100%; width:0; background:var(--deep); transition:width .1s linear;}
+  .pagewrap{flex:1; overflow-y:auto; padding:16px 16px 26px; min-height:0;}
+  .pagewrap::-webkit-scrollbar{width:7px;}
+  .pagewrap::-webkit-scrollbar-thumb{background:#cfc7b4; border-radius:4px;}
+  .sheet{
+    background:#fff; border-radius:3px; padding:30px 30px 54px;
+    box-shadow:0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.06); min-height:100%;
+  }
+  .sheet h2{font-family:"Noto Serif SC",serif; font-size:23px; font-weight:600; letter-spacing:.05em; margin:0 0 8px; color:#1f1e1a;}
+  .subline{font-size:11.5px; color:var(--muted); display:flex; gap:10px; flex-wrap:wrap; letter-spacing:.03em;}
+  .subline span{display:flex; align-items:center; gap:4px;}
+  .rule{height:1px; background:linear-gradient(90deg,#dad3c2,#f5f1e6 70%,transparent); margin:18px 0 4px;}
+  figure{margin:0;}
+  figure img{width:100%; display:block; border-radius:2px; background:#f2efe7; max-height:330px; object-fit:cover;}
+  .ph2 img{max-height:250px;}
+  figcaption{font-size:10.5px; color:#a29a8b; margin-top:7px; letter-spacing:.02em; line-height:1.6;}
+  h3.sec{
+    font-size:12.5px; font-weight:600; letter-spacing:.16em; color:var(--deep);
+    margin:26px 0 11px; padding-bottom:7px; border-bottom:1px solid #f0ebdd;
+    display:flex; align-items:center; gap:7px;
+  }
+  h3.sec i{font-style:normal; font-size:12px; opacity:.85;}
+  ul.bul{margin:0; padding:0; list-style:none;}
+  ul.bul li{position:relative; padding-left:15px; font-size:13px; line-height:1.92; color:#37342c; margin-bottom:2px;}
+  ul.bul li::before{content:""; position:absolute; left:2px; top:11px; width:4px; height:4px; border-radius:50%; background:#c9bfa6;}
+  ul.bul li b{font-weight:600; color:#22201c;}
+  .addr{font-size:12.5px; color:#5f594b; line-height:1.8; background:#faf8f1; border-left:2px solid #e5dcc6; padding:9px 12px; border-radius:0 3px 3px 0;}
+  .bloom{display:flex; gap:4px; margin:12px 0 8px;}
+  .bloom span{flex:1; text-align:center; font-size:10px; padding:6px 0; border-radius:3px; background:#f5f2e9; color:#aca491; letter-spacing:.06em; transition:.2s;}
+  .bloom span.on{background:#f7e5e8; color:#a5505f; font-weight:600;}
+  .tags{display:flex; gap:6px; flex-wrap:wrap; margin-top:12px;}
+  .tag{font-size:10.5px; padding:3px 9px; border-radius:3px; background:#f3f0e7; color:#7f7764; letter-spacing:.04em;}
+  .foot{font-size:10.5px; color:#aaa294; margin-top:30px; border-top:1px solid #f0ebdd; padding-top:11px; line-height:1.8;}
+  .ph2{margin:16px 0 0;}
+  .empty{height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:#a8a090; font-size:12.5px; text-align:center; padding:0 30px; line-height:2;}
+  .empty .big{font-family:"Noto Serif SC",serif; font-size:15px; color:#7e7666; letter-spacing:.1em;}
+  /* 移动端 */
+  @media(max-width:1180px){ .layout{grid-template-columns:250px 1fr 400px;} }
+  @media(max-width:900px){
+    body{display:block; height:auto; overflow-y:auto;}
+    header{padding:14px 16px 8px;}
+    .brand h1{font-size:20px;}
+    .searchbox{width:100%;}
+    .searchbox input{width:100%;}
+    .toolbar{gap:8px; padding-bottom:10px;}
+    .chips{flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px;}
+    .chips::-webkit-scrollbar{display:none;}
+    .count{display:none;}
+    .layout{display:block;}
+    .side{display:flex; gap:8px; padding:9px 12px; overflow-x:auto; overflow-y:hidden;
+      border-right:none; border-bottom:1px solid var(--line); max-height:none; background:#fdfcf9;}
+    .side .hd{display:none;}
+    #list{display:flex; gap:8px;}
+    .card{flex:0 0 auto; width:206px; border:1px solid #ece6d8; border-radius:7px; background:#fff; padding:9px 12px;}
+    .card.on{background:#f4f1e6; box-shadow:inset 0 0 0 1px var(--deep);}
+    .card.on::before{display:none;}
+    #map{height:56vh;}
+    .doc{border-left:none; border-top:1px solid var(--line); height:auto;}
+    .docbar{display:none;}
+    .pagewrap{padding:12px; overflow:visible; height:auto;}
+    .sheet{padding:22px 18px 40px; box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <h1>北京春日<em>赏花</em>指南</h1>
+      <p>北京市 26 处赏花地 · 3 月上旬—5 月上旬花期时序 · 点开即读一页植物志</p>
+    </div>
+    <div class="searchbox">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b6455" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>
+      <input id="q" type="text" placeholder="搜公园、花名或城区，如「丁香」">
+    </div>
+  </div>
+  <div class="toolbar">
+    <div class="chips" id="flowerChips"></div>
+    <div class="count" id="count">— 处</div>
+    <select id="period"></select>
+    <div class="chip ghost" id="aboutBtn">关于本图</div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <div class="hd">花 事 清 单</div>
+    <div id="list"></div>
+  </aside>
+
+  <div id="map"><div id="legend"></div></div>
+
+  <section class="doc">
+    <div class="tabs" id="tabs">
+      <div class="tab on" data-v="detail">点位详情</div>
+      <div class="tab" data-v="timeline">花期总览</div>
+      <div class="tab" data-v="about">关于本图</div>
+    </div>
+    <div class="docbar"><i id="prog"></i></div>
+    <div class="pagewrap" id="pagewrap">
+      <div class="sheet" id="sheet">
+        <div class="empty">
+          <div class="big">选一个点位，开始阅读</div>
+          <div>左侧清单里挑一处，或直接点地图上的花点。<br>每页都有实景照片、花期刻度、花木档案和周边吃玩。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="imgpool" hidden>
+<img src="assets/yuyuantan-1.jpg" data-k="yuyuantan-1" alt="">
+<img src="assets/yuyuantan-2.jpg" data-k="yuyuantan-2" alt="">
+<img src="assets/zhiwuyuan-1.jpg" data-k="zhiwuyuan-1" alt="">
+<img src="assets/zhiwuyuan-2.jpg" data-k="zhiwuyuan-2" alt="">
+<img src="assets/yiheyuan-1.jpg" data-k="yiheyuan-1" alt="">
+<img src="assets/yiheyuan-2.jpg" data-k="yiheyuan-2" alt="">
+<img src="assets/dajuesi-1.jpg" data-k="dajuesi-1" alt="">
+<img src="assets/dajuesi-2.jpg" data-k="dajuesi-2" alt="">
+<img src="assets/tanzhesi-1.jpg" data-k="tanzhesi-1" alt="">
+<img src="assets/tanzhesi-2.jpg" data-k="tanzhesi-2" alt="">
+<img src="assets/diaosu-1.jpg" data-k="diaosu-1" alt="">
+<img src="assets/diaosu-2.jpg" data-k="diaosu-2" alt="">
+<img src="assets/yuandadu-1.jpg" data-k="yuandadu-1" alt="">
+<img src="assets/yuandadu-2.jpg" data-k="yuandadu-2" alt="">
+<img src="assets/taoranting-1.jpg" data-k="taoranting-1" alt="">
+<img src="assets/taoranting-2.jpg" data-k="taoranting-2" alt="">
+<img src="assets/fayuansi-1.jpg" data-k="fayuansi-1" alt="">
+<img src="assets/fayuansi-2.jpg" data-k="fayuansi-2" alt="">
+<img src="assets/jietaisi-1.jpg" data-k="jietaisi-1" alt="">
+<img src="assets/jingshan-1.jpg" data-k="jingshan-1" alt="">
+<img src="assets/jingshan-2.jpg" data-k="jingshan-2" alt="">
+<img src="assets/zhongshan-1.jpg" data-k="zhongshan-1" alt="">
+<img src="assets/zhongshan-2.jpg" data-k="zhongshan-2" alt="">
+<img src="assets/mingchengqiang-1.jpg" data-k="mingchengqiang-1" alt="">
+<img src="assets/mingchengqiang-2.jpg" data-k="mingchengqiang-2" alt="">
+<img src="assets/fenghuangling-1.jpg" data-k="fenghuangling-1" alt="">
+<img src="assets/fenghuangling-2.jpg" data-k="fenghuangling-2" alt="">
+<img src="assets/juyongguan-1.jpg" data-k="juyongguan-1" alt="">
+<img src="assets/juyongguan-2.jpg" data-k="juyongguan-2" alt="">
+<img src="assets/lihuacun-1.jpg" data-k="lihuacun-1" alt="">
+<img src="assets/lihuacun-2.jpg" data-k="lihuacun-2" alt="">
+<img src="assets/beihai-1.jpg" data-k="beihai-1" alt="">
+<img src="assets/beihai-2.jpg" data-k="beihai-2" alt="">
+<img src="assets/tiantan-1.jpg" data-k="tiantan-1" alt="">
+<img src="assets/aosen-1.jpg" data-k="aosen-1" alt="">
+<img src="assets/aosen-2.jpg" data-k="aosen-2" alt="">
+<img src="assets/yuanmingyuan-1.jpg" data-k="yuanmingyuan-1" alt="">
+<img src="assets/xiangshan-1.jpg" data-k="xiangshan-1" alt="">
+<img src="assets/gugong-1.jpg" data-k="gugong-1" alt="">
+<img src="assets/gugong-2.jpg" data-k="gugong-2" alt="">
+<img src="assets/zhihuasi-1.jpg" data-k="zhihuasi-1" alt="">
+<img src="assets/zhihuasi-2.jpg" data-k="zhihuasi-2" alt="">
+<img src="assets/pinggu-1.jpg" data-k="pinggu-1" alt="">
+<img src="assets/pinggu-2.jpg" data-k="pinggu-2" alt="">
+<img src="assets/songqingling-1.jpg" data-k="songqingling-1" alt="">
+<img src="assets/xiangshuihu-1.jpg" data-k="xiangshuihu-1" alt="">
+</div>
+<script src="https://fastly.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ==================== 数据 ==================== */
+const PERIODS = ["3月上旬","3月中旬","3月下旬","4月上旬","4月中旬","4月下旬","5月上旬"];
+const FC = {
+  "樱花":"#e0919f","桃花":"#dd8296","山桃":"#d98f9d","玉兰":"#a996c9","海棠":"#e2a0a6",
+  "丁香":"#9d8fc4","牡丹":"#c1637f","郁金香":"#dfa05c","梅花":"#c96476","杏花":"#e0a8a8",
+  "梨花":"#a9bd97","二月兰":"#8b86bd","花毛茛":"#dd8a6b"
+};
+
+const SPOTS = [
+{id:"yuyuantan",n:"玉渊潭公园",f:"樱花",c:"樱花",la:39.916684,lo:116.319852,
+ ad:"海淀区西三环中路10号（东门 / 西门 / 南门）",
+ bl:"3月中下旬 — 4月下旬",bw:[1,2,3,4],bk:"3月底至4月10日最佳；单朵早樱只撑7天",
+ ph:[["yuyuantan-1","樱花、中央电视塔与湖面同框"],["yuyuantan-2","染井吉野：先花后叶，花瓣白中带粉"]],
+ go:["地铁1号线<b>军事博物馆站</b>A口出，向西步行800米到东门","16号线<b>玉渊潭东门站</b>D口出，上到地面就是东门","樱花季园内车位极紧张，建议地铁或公交"],
+ fl:["北京樱花最多的园子：<b>40余个品种、近3000株</b>，早樱到晚樱接力开足一个月","早樱单朵花期约7天，一场风雨就落尽；晚樱重瓣粉红，能撑到4月下旬","辨认小窍门：樱花树皮有横向唇形皮孔，花梗较长，是一簇一簇垂下来的"],
+ pk:["“樱花八景”：<b>在水一方、樱棠春晓、柳桥映月</b>，中央电视塔倒影是经典机位","樱花季常设夜赏与文创市集，傍晚灯下的花枝比白天更好拍"],
+ fd:["园内樱花季限定樱花冰淇淋、樱花拿铁，出片率高","往西一站到公主坟商圈：小吊梨汤、四季民福烤鸭"],
+ tp:["工作日8点前进园几乎无人，10点后东门排长队","东南角人最多，从西南门进沿湖逆时针走更顺"]},
+
+{id:"zhiwuyuan",n:"国家植物园（北园）",f:"桃花",c:"桃花",la:39.998133,lo:116.210906,
+ ad:"海淀区香山卧佛寺路（北园东南门）",
+ bl:"3月中旬 — 4月上旬",bw:[1,2,3],bk:"比城区晚3—5天，市区谢了这里正好",
+ ph:[["zhiwuyuan-1","桃花溪：山桃夹溪，落花浮在水面"],["zhiwuyuan-2","夕阳下的桃花溪，花枝后是西山"]],
+ go:["<b>西郊线“植物园”站</b>下车即北园东南门，最省事","自驾走香山路，节假日9点后基本堵在买卖街","园内很大，可在门口租自行车或坐电瓶车"],
+ fl:["桃花溪两岸的山桃先开，配溪水、木桥与远山，是京城少见的<b>水岸桃花</b>","山桃是北方原生树种，先花后叶，花梗极短，花几乎贴在枝上","碧桃、丁香、海棠随后接力，一座园子能从3月看到5月"],
+ pk:["碧桃园、丁香园、海棠园；南园温室展览馆适合下雨天改行程","樱桃沟的水杉林栈道，夏天也是避暑线"],
+ fd:["园内卧佛山庄素菜；香山买卖街的炸酱面、糖油饼"],
+ tp:["桃花溪10:00—15:00人最多，7:30开园时最好","北园与南园隔一条马路，凭票需分别进"]},
+
+{id:"yiheyuan",n:"颐和园",f:"山桃",c:"山桃",la:39.999608,lo:116.275184,
+ ad:"海淀区新建宫门路19号",
+ bl:"3月中旬 — 3月下旬",bw:[1,2],bk:"只有10天花期，风后即刻落",
+ ph:[["yiheyuan-1","西堤山桃沿昆明湖一线排开"],["yiheyuan-2","山桃倒影：花开时柳色尚未浓"]],
+ go:["地铁4号线<b>北宫门站</b>D口，进北宫门后向西即西堤","<b>南如意门</b>离西堤最近，比北宫门少走20分钟","园内可坐电瓶车或游船，西堤步行来回约2小时"],
+ fl:["西堤六桥一线种满山桃，粉白花枝压着湖面，是北京春天最“古画”的一幕","山桃是蔷薇科李属，花萼紫红、花瓣淡粉，比桃花更早、更素","山桃结的果子又小又涩，主要作砧木和观花用，不能当桃吃"],
+ pk:["西堤—豳风桥—玉带桥徒步线；后山苏州街；佛香阁登高看湖","十七孔桥“金光穿洞”是冬至前后，春天看花不必挤"],
+ fd:["听鹂馆宫廷菜；园内茶舍的豌豆黄、奶酪"],
+ tp:["花期短，3月20日前后最稳，出发前看园方花讯","西堤风大，湖边比城内低2—3℃"]},
+
+{id:"dajuesi",n:"大觉寺",f:"玉兰",c:"玉兰",la:40.052849,lo:116.106103,
+ ad:"海淀区苏家坨镇大觉寺路9号",
+ bl:"4月上旬 — 4月中旬",bw:[3,4],bk:"白、紫接力，同框约一周",
+ ph:[["dajuesi-1","四宜堂前的白玉兰与灰瓦殿顶"],["dajuesi-2","玉兰特写：花大如盏，先花后叶"]],
+ go:["地铁16号线<b>北安河站</b>换公交或打车约10分钟上山","自驾走北清路—大觉寺路，山门前有停车场"],
+ fl:["四宜堂前的白玉兰树龄<b>300余年</b>，是北京最老的玉兰之一，花大如盏、香气清冷","玉兰先花后叶，花苞外裹一层毛绒“壳”，开时整朵脱落","寺内紫玉兰稍晚，白紫同框只有约一周"],
+ pk:["寺内千年银杏、明慧茶院喝茶；出门可顺路阳台山、凤凰岭","大觉寺的“玉兰茶会”是京城文人的春日老传统"],
+ fd:["明慧茶院的素面与茶点；山脚农家院的柴鸡炖蘑菇"],
+ tp:["花期短，4月初盯寺院公告最准","殿内禁止闪光灯，花枝不要攀折"]},
+
+{id:"tanzhesi",n:"潭柘寺",f:"二乔玉兰",c:"玉兰",la:39.903205,lo:116.030622,
+ ad:"门头沟区潭柘寺镇",
+ bl:"4月上旬 — 4月中旬",bw:[3,4],bk:"4月5日前后最盛",
+ ph:[["tanzhesi-1","毗卢阁前的二乔玉兰"],["tanzhesi-2","彩画檐下的紫白双色花"]],
+ go:["地铁S1线<b>石厂站</b>换公交931路直达山门","自驾走108国道，山路弯多，注意会车"],
+ fl:["毗卢阁前的“二乔玉兰”植于明代，<b>一树开紫白两色</b>，被称作京城玉兰之最","“二乔”之名取自三国二乔，形容同株双色；实为嫁接或芽变形成的奇观","潭柘寺素有“先有潭柘寺，后有北京城”之说，看花也是看史"],
+ pk:["千年古银杏“帝王树”、流杯亭、上下塔林","与戒台寺同一线路，可一日串两寺"],
+ fd:["寺内素斋；镇上农家院的贴饼子熬小鱼"],
+ tp:["上午潭柘寺、下午戒台寺人更少","山上比城里低3—4℃"]},
+
+{id:"diaosu",n:"北京国际雕塑公园",f:"玉兰",c:"玉兰",la:39.905952,lo:116.244139,
+ ad:"石景山区石景山路2号",
+ bl:"3月下旬 — 4月上旬",bw:[2,3],bk:"品种多，前后能看一个月",
+ ph:[["diaosu-1","玉兰花苑：白、粉玉兰成片"],["diaosu-2","玉兰与城市天际线同框"]],
+ go:["地铁1号线<b>玉泉路站</b>A口，向西600米","园门口有停车场，周末需早到"],
+ fl:["“玉兰花苑”约<b>5公顷、19个品种5000余株</b>，是北京规模最大的玉兰观赏园","白、粉、紫、黄依次开，整体花期比单株拉长近一个月","园内还引过“黄鸟”“红雨沙”等少见的黄色、红色系品种"],
+ pk:["园内雕塑群适合散步拍照；旁边就是石景山游乐园，适合带孩子","往北是首钢园，工业风与花景可以一天拍完"],
+ fd:["万达广场（石景山店）餐饮集中，出园步行可达"],
+ tp:["玉兰怕风，大风后第二天花容明显变差，尽量赶在风前","下午西晒强，上午光线更柔"]},
+
+{id:"yuandadu",n:"元大都城垣遗址公园",f:"海棠",c:"海棠",la:39.976114,lo:116.408048,
+ ad:"朝阳区安外小关街24号（海棠花溪段在北土城东路）",
+ bl:"4月上旬 — 4月中旬",bw:[3,4],bk:"西府海棠先开，垂丝随后",
+ ph:[["yuandadu-1","海棠花溪：两岸花带夹着小月河"],["yuandadu-2","西府海棠：花苞深粉，开足转白"]],
+ go:["地铁10号线<b>北土城站</b>D口出，沿小月河向东即花溪","沿河步道贯通，可以骑车一路看"],
+ fl:["海棠花溪沿小月河两岸约<b>10万平方米、5000余株</b>海棠，是北京最集中的海棠花带","西府海棠花苞深粉、开足近白，垂丝海棠花梗下垂如丝，是最常见的两种","海棠属蔷薇科苹果属，秋天结的小果子就是“海棠果”"],
+ pk:["沿河步道骑行或散步，元大都土城遗迹碑","北边接奥林匹克公园，南边到北三环，可串成一条河线"],
+ fd:["北土城、安贞商圈：护国寺小吃、紫光园"],
+ tp:["两岸走完约2小时，建议北土城进、安贞门出","周末上午人流集中在中段桥头"]},
+
+{id:"taoranting",n:"陶然亭公园",f:"海棠",c:"海棠",la:39.874496,lo:116.381921,
+ ad:"西城区太平街19号",
+ bl:"3月下旬 — 4月下旬",bw:[2,3,4,5],bk:"海棠节期间最热闹",
+ ph:[["taoranting-1","东门内湖边：花、亭、船同框"],["taoranting-2","海棠依水，花瓣透着光"]],
+ go:["地铁4号线<b>陶然亭站</b>C口，向北300米即东门","南门车位少，建议地铁"],
+ fl:["每年4月办海棠文化节，地栽海棠与盆景海棠同期，四大名品齐聚","东门内湖边是最好的机位：花、湖、亭、游船同框","陶然亭是清代名亭，取白居易“与君一醉一陶然”之意"],
+ pk:["陶然亭、慈悲庵、云绘楼；湖上可划船","往南是南二环护城河绿道，适合散步"],
+ fd:["南横东街的卤煮、爆肚；西门外的老北京炸酱面"],
+ tp:["海棠节人多，7点开园就进最舒服","湖边风大，拍照注意别把花枝压进水里"]},
+
+{id:"fayuansi",n:"法源寺",f:"丁香",c:"丁香",la:39.885385,lo:116.36988,
+ ad:"西城区法源寺前街7号",
+ bl:"4月上旬 — 4月下旬",bw:[3,4,5],bk:"4月中旬满院香，风起落花如雪",
+ ph:[["fayuansi-1","丁香与石灯、红墙"],["fayuansi-2","山门内的丁香：紫白两色"]],
+ go:["地铁4号线<b>菜市口站</b>D口，步行600米进胡同","胡同里不好停车，建议公交或地铁"],
+ fl:["寺内丁香自明清就有名气，紫白两色开满前后院，配红墙灰瓦","丁香的花是圆锥花序，小花四裂，香气来自花冠内的挥发油","法源寺前身是唐贞观年间的悯忠寺，是北京最老的寺院之一"],
+ pk:["千年古刹建筑群、毗卢殿、藏经阁；出门就是牛街","丁香诗会是京城持续多年的春日雅集"],
+ fd:["牛街：聚宝源涮肉、白记年糕、洪记小吃"],
+ tp:["殿内保持安静，不要攀折花枝","花期约两周，4月10日前后最稳"]},
+
+{id:"jietaisi",n:"戒台寺",f:"丁香",c:"丁香",la:39.87049,lo:116.086519,
+ ad:"门头沟区G108辅线（千灵山景区内）",
+ bl:"4月下旬 — 5月上旬",bw:[5,6],bk:"比城区晚一周多",
+ ph:[["jietaisi-1","古刹庭院里的丁香（同种实景）"]],
+ go:["地铁S1线<b>石厂站</b>换公交或打车约20分钟上山","自驾走108国道，寺前有停车场"],
+ fl:["寺内古丁香树龄数百年，与松、塔、殿相映，比城区丁香晚开一周多","戒台寺以“戒坛”闻名，是中国三大戒坛之一","牡丹院里的百年牡丹同期开放，一园看两种花"],
+ pk:["戒坛、九龙松、抱塔松；可顺路千灵山","山下有北宫国家森林公园，适合接着徒步"],
+ fd:["寺内素斋；山下农家院的柴锅炖菜"],
+ tp:["山上温度低3—4℃，多带一件外套","与潭柘寺可一日串联"]},
+
+{id:"jingshan",n:"景山公园",f:"牡丹",c:"牡丹",la:39.925916,lo:116.396555,
+ ad:"西城区景山西街44号",
+ bl:"4月中旬 — 5月上旬",bw:[4,5,6],bk:"4月20日前后进入盛期",
+ ph:[["jingshan-1","牡丹圃与万春亭、古柏"],["jingshan-2","东北角的牡丹精华区"]],
+ go:["地铁8号线<b>什刹海站</b>A口，向东800米到西门","南门紧邻故宫神武门，人流最大"],
+ fl:["景山是北京牡丹主场：<b>569个品种、九大色系、十大花型</b>，还有百年牡丹圃","牡丹单朵花期约7天，早、中、晚品种接力近一个月","牡丹与芍药同科不同属：牡丹是木本、花在枝顶；芍药是草本，5月才开"],
+ pk:["<b>万春亭看故宫中轴线全景</b>，北京最好的机位之一","绮望楼、寿皇殿；出西门就是什刹海"],
+ fd:["景山前街的宫廷糕点；什刹海、鼓楼一带小吃"],
+ tp:["牡丹节期间需预约，登万春亭要排队，建议16:00后上山看夕照","花圃有围栏，不要跨进去拍近景"]},
+
+{id:"zhongshan",n:"中山公园",f:"郁金香",c:"郁金香",la:39.910707,lo:116.394407,
+ ad:"东城区中华路4号（天安门西侧）",
+ bl:"4月上旬 — 5月上旬",bw:[3,4,5,6],bk:"4月中旬色带最完整",
+ ph:[["zhongshan-1","古柏下的郁金香色带"],["zhongshan-2","红、黄、粉、紫分区成片"]],
+ go:["地铁1号线<b>天安门西站</b>B口，出站即公园南门","需带身份证过安检"],
+ fl:["郁金香花展是中山公园的春季招牌，几十个品种按色带铺在古柏之间","郁金香原产中亚天山一带，16世纪传入荷兰后才风靡世界","花谢后园方会起球冷藏，来年再种，所以每年色带都要重新设计"],
+ pk:["社稷坛五色土、唐花坞、兰亭八柱；出南门就是天安门广场","来今雨轩的冬菜包子是百年老味道"],
+ fd:["前门大街的四季民福、都一处烧麦"],
+ tp:["花展期间南门安检排长队，从西门或东门进更快","上午顺光，色带最饱和"]},
+
+{id:"mingchengqiang",n:"明城墙遗址公园",f:"梅花",c:"梅花",la:39.901434,lo:116.4286,
+ ad:"东城区崇文门东大街9号",
+ bl:"3月中旬 — 4月上旬",bw:[1,2,3],bk:"3月20日前后最盛",
+ ph:[["mingchengqiang-1","粉梅与明代城墙"],["mingchengqiang-2","梅花枝干斜出，配东南角楼"]],
+ go:["地铁2号线/5号线<b>崇文门站</b>，向东北步行800米","公园沿城墙带状分布，东南角楼是标志"],
+ fl:["沿城墙一线种梅<b>50余个品种、千余株</b>，是国内城墙边规模最大的梅林之一","梅花先花后叶，枝干虬曲，越老越有味道；真梅与杏梅、樱李梅要分清","城墙是明永乐年间北京城内城墙仅存的一段，全国重点文保"],
+ pk:["东南角楼、城墙登城步道；旁边就是北京站","角楼里有北京城墙历史展"],
+ fd:["崇文门商圈：便宜坊烤鸭、新世界百货餐饮层"],
+ tp:["免费开放，全天可进；清晨逆光拍花枝最好","花在城墙外侧，从上往下拍层次更清楚"]},
+
+{id:"fenghuangling",n:"凤凰岭",f:"杏花",c:"杏花",la:40.10628,lo:116.085583,
+ ad:"海淀区凤凰岭路19号",
+ bl:"3月下旬 — 4月中旬",bw:[2,3,4],bk:"3月底4月初层次最丰富",
+ ph:[["fenghuangling-1","山杏开在山脊岩石之间"],["fenghuangling-2","石阶两侧的杏花"]],
+ go:["地铁16号线<b>北安河站</b>换公交专线或打车约15分钟","自驾走北清路—凤凰岭路，山门有停车场"],
+ fl:["<b>600余亩杏林、上万株杏树</b>，是京城同海拔最大的一片杏花","杏花先红后粉再白，含苞时最红，开足后近乎白色","杏与桃同属李属：杏花萼片反折、贴枝开；桃花萼片不反折"],
+ pk:["龙泉寺、北线天梯与飞来石塔，适合半日徒步","杏花节期间有摆渡车与市集"],
+ fd:["山脚农家院的虹鳟鱼、柴鸡；北安河村的野菜团子"],
+ tp:["石阶多，穿防滑鞋；山上风大","花在山坡上，长焦比广角好用"]},
+
+{id:"juyongguan",n:"居庸关长城",f:"杏花",c:"杏花",la:40.291411,lo:116.07337,
+ ad:"昌平区南口镇居庸关村",
+ bl:"3月下旬 — 4月上旬",bw:[2,3],bk:"花海栈道开放期与花期基本同步",
+ ph:[["juyongguan-1","S2线列车穿过粉色山谷"],["juyongguan-2","长城与花海同框"]],
+ go:["市郊铁路<b>S2线</b>到居庸关站，或自驾走京藏高速居庸关出口","花海栈道在关城西侧，从停车场步行约15分钟"],
+ fl:["关沟两侧的山杏、山桃连成粉色山谷，S2线列车穿行其间，被叫作<b>“开往春天的列车”</b>","关沟是燕山与太行山的交界沟谷，自古是北京北上的咽喉","山杏多为野生，年年开花不需人管，所以成片无规律反而好看"],
+ pk:["登居庸关长城、看云台石刻；花海栈道观景平台拍列车","往南是南口古镇，往北是八达岭"],
+ fd:["关城下的农家院：灶台鱼、柴鸡炖蘑菇"],
+ tp:["拍列车要查S2线时刻表，提前20分钟占机位","山上风大，比城区低5℃左右"]},
+
+{id:"lihuacun",n:"大兴梨花村",f:"梨花",c:"梨花",la:39.587241,lo:116.245097,
+ ad:"大兴区庞各庄镇梨花村（西韩路）",
+ bl:"4月上旬 — 4月中旬",bw:[3,4],bk:"一周内最盛，错过等一年",
+ ph:[["lihuacun-1","百年古梨树：一树雪白"],["lihuacun-2","梨园里的赏花人"]],
+ go:["地铁4号线<b>天宫院站</b>换兴字头公交或打车约20分钟","自驾走京开高速庞各庄出口，村口有停车场"],
+ fl:["万亩梨园、<b>3万余株百年以上古梨树</b>，是国内罕见的平原古梨树群落","417岁的“金把黄”贡梨树曾被明万历皇帝御封，如今一年还能产一吨梨","梨花白得发青，花药初红后黑，是辨认梨花的小细节"],
+ pk:["“金把黄”贡梨树、梨园观光步道；周边有西瓜博物馆","往西是永定河绿色港湾，可以接着骑行"],
+ fd:["梨花村农家院的梨木烤鸭、梨花宴；5月后有庞各庄西瓜"],
+ tp:["梨园土路多，穿耐脏的鞋","花期短，出发前看当地花讯"]},
+
+{id:"beihai",n:"北海公园",f:"山桃 / 丁香",c:"山桃",la:39.928252,lo:116.388764,
+ ad:"西城区文津街1号",
+ bl:"3月中旬 — 4月下旬",bw:[1,2,3,4,5],bk:"最早的一批花，山桃仅十余天",
+ ph:[["beihai-1","西岸码头：山桃、白塔与湖"],["beihai-2","花枝压低，白塔入画"]],
+ go:["地铁6号线<b>北海北站</b>B口，进北门","南门紧邻故宫、景山，人流大"],
+ fl:["3月中下旬琼华岛、西岸码头的山桃开成粉白一片，白塔入画","4月轮到丁香、海棠，一园能看一个多月","北海是辽金以来的皇家园林，白塔为清顺治年间所建"],
+ pk:["白塔、五龙亭、九龙壁、静心斋；湖上可划船","东岸的濠濮间是拍照人少的角落"],
+ fd:["仿膳饭庄的宫廷点心；什刹海一带的小馆"],
+ tp:["从北门进逆时针绕湖，山桃+白塔机位在西岸码头","划船看花最惬意，风大时游船停航"]},
+
+{id:"tiantan",n:"天坛公园",f:"丁香",c:"丁香",la:39.881903,lo:116.41085,
+ ad:"东城区天坛东里甲1号",
+ bl:"4月中旬 — 5月上旬",bw:[4,5,6],bk:"4月中下旬香气最浓",
+ ph:[["tiantan-1","祈年殿西侧的丁香（同种实景）"]],
+ go:["地铁5号线<b>天坛东门站</b>A口，出站即东门","西门靠近祈年殿建筑群，看花从西门进更近"],
+ fl:["祈年殿西侧的丁香林成片，白丁香为主，香气比花色更出名","天坛的柏树林是北京城里最老的树林之一，树龄多在数百年","丁香分白丁香（白花）与紫丁香，天坛以白丁香为主"],
+ pk:["祈年殿、回音壁、圜丘；清晨“天坛大爷”的健身场面本身就是景观","西门的斋宫春天也安静好逛"],
+ fd:["天坛北门的南门涮肉、老磁器口豆汁店"],
+ tp:["进祈年殿需联票；早上6点开园，晨光里的丁香林几乎没人","花在林下，逆光拍最通透"]},
+
+{id:"aosen",n:"奥林匹克森林公园",f:"二月兰 / 山桃",c:"二月兰",la:40.021207,lo:116.392051,
+ ad:"朝阳区科荟路33号（南园）",
+ bl:"4月上旬 — 5月上旬",bw:[3,4,5,6],bk:"4月中到5月初铺满林下",
+ ph:[["aosen-1","林下二月兰铺成蓝紫色地毯"],["aosen-2","二月兰特写：四瓣十字花"]],
+ go:["地铁8号线<b>森林公园南门站</b>A口，出站即南门","园区大，可在门口租自行车"],
+ fl:["南园林下的二月兰铺成蓝紫色地毯，从4月开到5月，是北京面积最大的二月兰花海","二月兰（诸葛菜）是十字花科，四片花瓣排成十字，自播能力极强","它耐阴，专挑大树底下长，所以“林下花海”几乎都是它"],
+ pk:["奥海、仰山、湿地栈道；北园更野，适合长走与观鸟","往西是奥林匹克塔与鸟巢，可串成一日"],
+ fd:["南门外新奥购物中心餐饮集中；园内有简餐车"],
+ tp:["二月兰在树荫下，阴天拍更显紫","不要踩进花丛，踩过的地第二年就不长了"]},
+
+{id:"yuanmingyuan",n:"圆明园",f:"杏花 / 牡丹",c:"杏花",la:40.006534,lo:116.303333,
+ ad:"海淀区清华西路28号",
+ bl:"3月下旬 — 4月中旬",bw:[2,3,4],bk:"3月底杏花、4月中牡丹",
+ ph:[["yuanmingyuan-1","杏花与水面（同种实景）"]],
+ go:["地铁4号线<b>圆明园站</b>B口，出站即南门","东门靠近长春园，看遗址更近"],
+ fl:["“杏花春馆”是圆明园四十景之一，杏花配残垣与水面","4月中牡丹开在“镂月开云”，是清代皇帝赏牡丹的地方","圆明园的花事是“复原想象”：花按四十景的记载重新种回去"],
+ pk:["西洋楼遗址、大水法、福海；园内可坐电瓶车或游船","遗址区与花区分散，先看地图再走"],
+ fd:["园内茶室；成府路、五道口一带餐馆密集"],
+ tp:["南门进坐电瓶车到九州景区最省力","遗址区不能踩踏，拍照注意围栏"]},
+
+{id:"xiangshan",n:"香山公园",f:"花毛茛",c:"花毛茛",la:39.990105,lo:116.188668,
+ ad:"海淀区买卖街40号",
+ bl:"4月下旬 — 5月上旬",bw:[5,6],bk:"五一前后最盛，山顶再晚一周",
+ ph:[["xiangshan-1","山间石径旁的春花花丛"]],
+ go:["<b>西郊线香山站</b>下车，步行10分钟到东门","自驾车位少，周末也要早到"],
+ fl:["香山春季花展以<b>花毛茛（陆莲花）</b>为主，层层花瓣像小牡丹，五一前后最盛","花毛茛是毛茛科，花瓣其实是萼片特化，一朵能有几十片","香山春天人比秋天少一半，是本地人偷偷看花的季节"],
+ pk:["双清别墅、香炉峰登顶（约1小时）、碧云寺","见心斋的园中园格局，人少景好"],
+ fd:["买卖街的炸酱面、糖火烧；山下餐馆的柴鸡"],
+ tp:["山顶风大，带外套；索道春季排队短","花展在主干道沿线，从东门进一路可见"]},
+
+{id:"gugong",n:"故宫博物院",f:"梨花 / 海棠",c:"梨花",la:39.917909,lo:116.397029,
+ ad:"东城区景山前街4号",
+ bl:"3月下旬 — 4月中旬",bw:[2,3,4],bk:"4月初梨花，4月中海棠",
+ ph:[["gugong-1","承乾宫：一树梨花压红墙"],["gugong-2","梨花与宫墙：白与朱的对照"]],
+ go:["地铁1号线<b>天安门东站</b>B口，经午门安检入院","必须提前在官方渠道实名预约，现场不售票"],
+ fl:["承乾宫的梨花是故宫春天的“顶流”：一树白花压着红墙黄瓦","4月中海棠接棒，文华殿、御花园、慈宁宫花园都有","故宫的花多是明清旧植的后代，位置按档案复原"],
+ pk:["中轴线三大殿、珍宝馆、钟表馆；东六宫的承乾宫、永和宫","西路的慈宁宫花园春天最安静"],
+ fd:["冰窖餐厅、角楼咖啡；出神武门到景山前街"],
+ tp:["门票提前7天放，旺季秒空","8:30开门直奔承乾宫，9点后就挤不进机位"]},
+
+{id:"zhihuasi",n:"智化寺",f:"梨花",c:"梨花",la:39.917179,lo:116.43219,
+ ad:"东城区禄米仓胡同5号",
+ bl:"3月下旬 — 4月上旬",bw:[2,3],bk:"花期仅一周多，最考验时机",
+ ph:[["zhihuasi-1","智化殿前：梨花与黑琉璃瓦"],["zhihuasi-2","梨花特写：五瓣白花"]],
+ go:["地铁5号线<b>灯市口站</b>C口，步行700米进胡同","胡同窄，不建议自驾"],
+ fl:["智化殿前两株梨花与明代黑琉璃瓦顶相衬，被称作北京最文艺的梨花","智化寺是明正统年间的太监家庙，黑琉璃瓦是皇家特许","这里的“京音乐”是明代宫廷音乐的活化石，每日有固定演出"],
+ pk:["明代木构、转轮藏、京音乐表演；出门是禄米仓胡同","往南是东单、王府井，可顺路逛街"],
+ fd:["禄米仓胡同的咖啡馆；朝阳门内大街的小馆"],
+ tp:["需提前预约，每日限流","京音乐场次以馆方公告为准，别错过"]},
+
+{id:"pinggu",n:"平谷桃花海",f:"桃花",c:"桃花",la:40.251948,lo:117.053492,
+ ad:"平谷区前北宫村小金山观景台",
+ bl:"4月中旬 — 4月下旬",bw:[4,5],bk:"只有10天花期，出发前查花讯",
+ ph:[["pinggu-1","万亩桃林，粉色一直铺到山脚"],["pinggu-2","桃枝低垂，逆光成粉雾"]],
+ go:["自驾走京平高速，峪口/官庄出口下，约1.5小时","东直门有旅游专线，花期加开班次"],
+ fl:["平谷有<b>22万亩桃林</b>，是世界最大的集中连片桃园，“桃花海”名副其实","平谷的桃是经济果园，花后要结果，所以不能折枝","4月中旬盛花，观景台上看粉色波浪一直涌到山脚"],
+ pk:["小金山观景台、桃花节主会场、金海湖","往东是京东大峡谷，可住一晚"],
+ fd:["平谷农家院的柴鸡、玻璃台村的炖鱼、桃木熏鸡"],
+ tp:["观景台停车位紧张，早到或坐摆渡","花田是果农的财产，只走田埂不进树行"]},
+
+{id:"songqingling",n:"宋庆龄故居",f:"海棠",c:"海棠",la:39.945104,lo:116.383794,
+ ad:"西城区后海北沿46号",
+ bl:"4月上旬 — 4月中旬",bw:[3,4],bk:"4月上旬，安静的一周",
+ ph:[["songqingling-1","庭院里的西府海棠（海棠实景）"]],
+ go:["地铁8号线<b>什刹海站</b>A口，沿后海步行10分钟","胡同内无停车位"],
+ fl:["庭院里的西府海棠是京城名品，树龄百年，花下就是纳兰性德读书的渌水亭旧址","这处院子原为清康熙年间大学士明珠的府邸花园，后来是宋庆龄的居所","西府海棠香气淡、花梗直，是海棠里最“端正”的一种"],
+ pk:["故居原状陈列、后海沿岸散步、什刹海划船","往西是恭王府，往东是南锣鼓巷"],
+ fd:["后海的烤肉季、爆肚冯；银锭桥边的咖啡馆"],
+ tp:["需购票入内，人流远小于大公园","院子小，安静看花半小时足够"]},
+
+{id:"xiangshuihu",n:"响水湖长城",f:"梅花",c:"梅花",la:40.466902,lo:116.488821,
+ ad:"怀柔区渤海镇大榛峪村",
+ bl:"4月上旬 — 4月中旬",bw:[3,4],bk:"比城区晚半个月，京郊最晚的梅",
+ ph:[["xiangshuihu-1","梅花与长城（梅花实景）"]],
+ go:["自驾走京承高速怀柔出口，沿怀沙路约1小时","建议自驾，公交班次少"],
+ fl:["长城脚下的梅花谷种有数千株梅，梅枝与野长城同框","山区气温低，这里的梅花比城区晚开半个月，是京郊最晚的一批","响水湖的泉水从山崖落下，声如响水，因此得名"],
+ pk:["响水湖、长城徒步（大榛峪—磨石口段）、龙泉寺","渤海镇一带的虹鳟鱼一条沟"],
+ fd:["渤海镇的虹鳟鱼、农家院栗子炖鸡"],
+ tp:["山区比城里低5℃，花期晚且长","长城段较野，注意安全，别独自走远"]}
+];
+
+/* ==================== 工具函数 ==================== */
+const pool = {};
+document.querySelectorAll("#imgpool img").forEach(im=>{ pool[im.dataset.k] = im; });
+const sheet = document.getElementById("sheet");
+const pagewrap = document.getElementById("pagewrap");
+const prog = document.getElementById("prog");
+const listEl = document.getElementById("list");
+const countEl = document.getElementById("count");
+
+function district(s){
+  const m = s.ad.match(/^(.{2,3}区)/);
+  return m ? m[1] : "北京";
+}
+function imgOf(k){
+  const src = pool[k];
+  if(!src) return null;
+  const im = document.createElement("img");
+  im.src = src.getAttribute("src");
+  im.alt = "";
+  im.loading = "lazy";
+  return im;
+}
+function el(tag, cls, html){
+  const e = document.createElement(tag);
+  if(cls) e.className = cls;
+  if(html !== undefined) e.innerHTML = html;
+  return e;
+}
+function ul(items){
+  const u = el("ul","bul");
+  items.forEach(t=>{ u.appendChild(el("li",null,t)); });
+  return u;
+}
+
+/* ==================== 列表 ==================== */
+function renderList(list){
+  listEl.innerHTML = "";
+  if(!list.length){
+    listEl.appendChild(el("div","card",'<div class="meta">没有匹配的点位，换个词试试</div>'));
+    return;
+  }
+  list.forEach(s=>{
+    const c = el("div","card");
+    c.dataset.id = s.id;
+    if(current && s.id === current.id) c.classList.add("on");
+    c.innerHTML = '<div class="nm"><span class="dot" style="background:'+FC[s.c]+'"></span>'+s.n+'</div>'+
+      '<div class="meta"><span class="fl" style="color:'+FC[s.c]+'">'+s.f+'</span><span class="bl">'+s.bl+'</span></div>';
+    c.onclick = ()=> select(s.id, true);
+    listEl.appendChild(c);
+  });
+  countEl.textContent = list.length + " 处";
+}
+
+/* ==================== 文档页 ==================== */
+function renderDoc(s){
+  sheet.innerHTML = "";
+  const head = el("h2",null,s.n);
+  sheet.appendChild(head);
+
+  const sub = el("div","subline");
+  sub.innerHTML = '<span style="color:'+FC[s.c]+'">●&nbsp;'+s.f+'</span><span>｜</span><span>'+district(s)+'</span><span>｜</span><span>'+s.bl+'</span>';
+  sheet.appendChild(sub);
+  sheet.appendChild(el("div","rule"));
+
+  if(s.ph[0]){
+    const f1 = el("figure");
+    const i1 = imgOf(s.ph[0][0]);
+    if(i1){ f1.appendChild(i1); }
+    f1.appendChild(el("figcaption",null,s.ph[0][1]));
+    sheet.appendChild(f1);
+  }
+
+  // 在哪儿 · 怎么去
+  sheet.appendChild(el("h3","sec","<i>◈</i>在哪儿 · 怎么去"));
+  sheet.appendChild(el("div","addr",s.ad));
+  sheet.appendChild(ul(s.go));
+
+  // 什么时候来
+  sheet.appendChild(el("h3","sec","<i>◈</i>什么时候来"));
+  const bw = el("div","bloom");
+  PERIODS.forEach((p,i)=>{
+    bw.appendChild(el("span", s.bw.includes(i) ? "on" : "", p.replace("月","").replace("旬","")));
+  });
+  sheet.appendChild(bw);
+  sheet.appendChild(el("div","kv","<b>盛花期：</b>"+s.bl+"　｜　"+s.bk));
+
+  // 第二张图
+  if(s.ph[1]){
+    const f2 = el("figure","ph2");
+    const i2 = imgOf(s.ph[1][0]);
+    if(i2) f2.appendChild(i2);
+    f2.appendChild(el("figcaption",null,s.ph[1][1]));
+    sheet.appendChild(f2);
+  }
+
+  // 花木小档案
+  sheet.appendChild(el("h3","sec","<i>◈</i>花木小档案"));
+  sheet.appendChild(ul(s.fl));
+
+  // 顺路玩什么
+  sheet.appendChild(el("h3","sec","<i>◈</i>顺路玩什么"));
+  sheet.appendChild(ul(s.pk));
+
+  // 吃什么
+  sheet.appendChild(el("h3","sec","<i>◈</i>周边吃什么"));
+  sheet.appendChild(ul(s.fd));
+
+  // 提示
+  sheet.appendChild(el("h3","sec","<i>◈</i>实用提示"));
+  sheet.appendChild(ul(s.tp));
+
+  const tags = el("div","tags");
+  [s.f, district(s), "花期 " + s.bl].forEach(t=> tags.appendChild(el("span","tag",t)));
+  sheet.appendChild(tags);
+
+  pagewrap.scrollTop = 0;
+  prog.style.width = "0%";
+  setTab("detail");
+}
+
+/* ==================== 地图 ==================== */
+let current = null;
+const map = L.map("map",{zoomControl:true, scrollWheelZoom:true}).setView([39.96,116.33],10);
+L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",
+  {subdomains:["1","2","3","4"], maxZoom:18, attribution:"底图 © 高德地图（GCJ-02）· 制图 仲彬 · 2026-12"}).addTo(map);
+L.control.scale({imperial:false, position:"bottomleft", maxWidth:110}).addTo(map);
+
+const markerIndex = {};
+SPOTS.forEach(s=>{
+  const icon = L.divIcon({className:"", html:'<div class="mk" style="--c:'+FC[s.c]+'"></div>', iconSize:[16,16], iconAnchor:[8,8]});
+  const m = L.marker([s.la,s.lo],{icon:icon}).addTo(map);
+  m.bindTooltip(s.n+" · "+s.f,{direction:"top",offset:[0,-10],opacity:.95});
+  m.on("click",()=> select(s.id,false));
+  markerIndex[s.id] = m;
+});
+
+function select(id, fromList){
+  const s = SPOTS.find(x=>x.id===id);
+  if(!s) return;
+  current = s;
+  document.querySelectorAll(".card").forEach(c=> c.classList.toggle("on", c.dataset.id===id));
+  Object.keys(markerIndex).forEach(k=>{
+    const elm = markerIndex[k].getElement();
+    if(elm){ const d = elm.querySelector(".mk"); if(d) d.classList.toggle("on", k===id); }
+  });
+  markerIndex[id].setZIndexOffset(1000);
+  map.flyTo([s.la,s.lo], Math.max(map.getZoom(),12), {duration:.8});
+  renderDoc(s);
+  try{ history.replaceState(null, "", "#" + id); }catch(e){}
+  if(window.innerWidth <= 900 && !fromList){
+    document.querySelector(".doc").scrollIntoView({behavior:"smooth"});
+  }
+}
+
+/* ==================== 筛选 ==================== */
+let flowerFilter = "全部";
+let periodFilter = "全部";
+let kw = "";
+
+function applyFilter(){
+  const list = SPOTS.filter(s=>{
+    if(flowerFilter !== "全部" && !s.f.includes(flowerFilter)) return false;
+    if(periodFilter !== "全部"){
+      const idx = PERIODS.indexOf(periodFilter);
+      if(!s.bw.includes(idx)) return false;
+    }
+    if(kw){
+      const hay = s.n + s.f + s.ad + s.fl.join("");
+      if(hay.indexOf(kw) < 0) return false;
+    }
+    return true;
+  });
+  renderList(list);
+  Object.keys(markerIndex).forEach(k=>{
+    const hit = list.some(s=>s.id===k);
+    const elm = markerIndex[k].getElement();
+    if(elm) elm.style.opacity = hit ? "1" : "0.18";
+    markerIndex[k].setOpacity ? null : null;
+  });
+  return list;
+}
+
+/* 花种 chips */
+const flowerChips = document.getElementById("flowerChips");
+const flowerSet = ["全部"].concat(Object.keys(FC));
+flowerSet.forEach(f=>{
+  const c = el("div","chip"+(f==="全部"?" on":""),f);
+  c.onclick = ()=>{
+    flowerFilter = f;
+    document.querySelectorAll("#flowerChips .chip").forEach(x=>x.classList.toggle("on",x.textContent===f));
+    applyFilter();
+  };
+  flowerChips.appendChild(c);
+});
+
+/* 花期 select */
+const sel = document.getElementById("period");
+sel.appendChild(new Option("全部花期","全部"));
+PERIODS.forEach(p=> sel.appendChild(new Option(p,p)));
+sel.onchange = ()=>{ periodFilter = sel.value; applyFilter(); };
+
+/* 搜索 */
+const q = document.getElementById("q");
+q.oninput = ()=>{ kw = q.value.trim(); applyFilter(); };
+
+/* 滚动进度 */
+pagewrap.onscroll = ()=>{
+  const max = pagewrap.scrollHeight - pagewrap.clientHeight;
+  prog.style.width = (max > 0 ? (pagewrap.scrollTop / max * 100) : 0) + "%";
+};
+
+/* 图例 */
+const legend = document.getElementById("legend");
+legend.innerHTML = '<b>花 种 图 例 <em id="lgArrow">收起</em></b><div class="grid" id="lgGrid"></div>';
+const lgGrid = document.getElementById("lgGrid");
+Object.keys(FC).forEach(f=>{
+  lgGrid.appendChild(el("div",null,'<i style="background:'+FC[f]+'"></i>'+f));
+});
+lgGrid.appendChild(el("div","lgnote","圆点为赏花地点位，颜色表示花种。"));
+legend.onclick = ()=>{
+  legend.classList.toggle("collapsed");
+  document.getElementById("lgArrow").textContent = legend.classList.contains("collapsed") ? "展开" : "收起";
+};
+
+/* ==================== 花期总览 ==================== */
+const CENTER = { la: 39.9087, lo: 116.3975 };
+function distanceKm(la1, lo1, la2, lo2){
+  const R = 6371, rad = Math.PI / 180;
+  const dLa = (la2 - la1) * rad, dLo = (lo2 - lo1) * rad;
+  const a = Math.sin(dLa/2)**2 + Math.cos(la1*rad)*Math.cos(la2*rad)*Math.sin(dLo/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+const startDecade = s => Math.min(...s.bw);
+const distFromCenter = s => distanceKm(s.la, s.lo, CENTER.la, CENTER.lo);
+const shortName = (n, k) => n.length > k ? n.slice(0, k-1) + "…" : n;
+const decadeLabel = i => PERIODS[Math.round(i)].replace("月","").replace("旬","");
+
+function setTab(v){
+  document.querySelectorAll(".tab").forEach(t=> t.classList.toggle("on", t.dataset.v === v));
+}
+
+function renderTimeline(){
+  sheet.innerHTML = "";
+  sheet.appendChild(el("h2",null,"花期总览"));
+  const sub = el("div","subline");
+  sub.innerHTML = '<span>26 处点位</span><span>｜</span><span>7 个旬：3 月上旬—5 月上旬</span><span>｜</span><span>按起始花期排序</span>';
+  sheet.appendChild(sub);
+  sheet.appendChild(el("div","rule"));
+
+  /* ---- 甘特图 ---- */
+  sheet.appendChild(el("h3","sec","<i>◈</i>花期甘特图"));
+  sheet.appendChild(el("div","hint","横条为该点的可观赏区间，色点表示花种；点击任意一行，地图与详情页同步跳转。"));
+
+  const sorted = [...SPOTS].sort((a,b)=> startDecade(a) - startDecade(b) || distFromCenter(a) - distFromCenter(b));
+  const rowH = 16, top = 24, labelW = 106, W = 440;
+  const colW = (W - labelW - 6) / 7;
+  const H = top + sorted.length * rowH + 6;
+  let g = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  PERIODS.forEach((p,i)=>{
+    g += '<text x="'+(labelW + i*colW + colW/2)+'" y="13" font-size="8.6" text-anchor="middle">'+decadeLabel(i)+'</text>';
+    g += '<line x1="'+(labelW + i*colW)+'" y1="'+(top-6)+'" x2="'+(labelW + i*colW)+'" y2="'+(H-4)+'" stroke="#efe9db" stroke-width="0.8"/>';
+  });
+  g += '<line x1="'+(labelW + 7*colW)+'" y1="'+(top-6)+'" x2="'+(labelW + 7*colW)+'" y2="'+(H-4)+'" stroke="#efe9db" stroke-width="0.8"/>';
+  sorted.forEach((s,idx)=>{
+    const y = top + idx*rowH;
+    const a = startDecade(s), b = Math.max(...s.bw);
+    g += '<g style="cursor:pointer" data-id="'+s.id+'">';
+    if(idx % 2 === 1) g += '<rect x="0" y="'+(y-2)+'" width="'+W+'" height="'+(rowH-1)+'" fill="#fbf9f3"/>';
+    g += '<rect x="0" y="'+(y-2)+'" width="'+W+'" height="'+(rowH-1)+'" fill="transparent"/>';
+    g += '<text x="'+(labelW-7)+'" y="'+(y+9.5)+'" font-size="9" text-anchor="end" fill="#4d4739">'+shortName(s.n.replace(/[（(].*?[）)]/g,""),9)+'</text>';
+    g += '<rect x="'+(labelW + a*colW + 1.5)+'" y="'+(y+3)+'" width="'+((b-a+1)*colW - 3)+'" height="9" rx="2" fill="'+FC[s.c]+'" opacity=".85"/>';
+    g += '</g>';
+  });
+  g += '</svg>';
+  const gantt = el("div");
+  gantt.innerHTML = g;
+  gantt.querySelectorAll("g[data-id]").forEach(node=>{
+    node.addEventListener("click", ()=> select(node.dataset.id, true));
+  });
+  sheet.appendChild(gantt);
+
+  /* ---- 开花窗口密度 ---- */
+  sheet.appendChild(el("h3","sec","<i>◈</i>窗口密度：哪一旬同时在花最多"));
+  sheet.appendChild(el("div","hint","柱高为该旬全市同时在花的点位数；点击柱体可按该旬筛选左侧清单与地图。"));
+  const counts = PERIODS.map((_,i)=> SPOTS.filter(s=> s.bw[0] <= i && i <= s.bw[1]).length);
+  const peak = counts.indexOf(Math.max(...counts));
+  const DW = 440, DH = 112, base = 88, bh = 62, slot = (DW - 16) / 7;
+  let d = '<svg class="chart" viewBox="0 0 '+DW+' '+DH+'" xmlns="http://www.w3.org/2000/svg">';
+  d += '<line x1="6" y1="'+base+'" x2="'+(DW-6)+'" y2="'+base+'" stroke="#e6ddc9" stroke-width="1"/>';
+  counts.forEach((c,i)=>{
+    const x = 8 + slot*i + slot*0.22, w = slot*0.56;
+    const h = Math.max(2, c / Math.max(...counts) * bh);
+    const on = i === peak;
+    d += '<g style="cursor:pointer" data-dec="'+i+'">';
+    d += '<rect x="'+(8 + slot*i)+'" y="14" width="'+slot+'" height="'+(base-14)+'" fill="transparent"/>';
+    d += '<rect x="'+x+'" y="'+(base-h)+'" width="'+w+'" height="'+h+'" rx="2" fill="'+(on ? "#8f3f4f" : "#cdbfa6")+'" opacity="'+(on ? ".95" : ".75")+'"/>';
+    d += '<text x="'+(x+w/2)+'" y="'+(base-h-4)+'" font-size="9" text-anchor="middle" fill="'+(on ? "#8f3f4f" : "#8a8171")+'" font-weight="'+(on ? "600" : "400")+'">'+c+'</text>';
+    d += '<text x="'+(x+w/2)+'" y="'+(base+13)+'" font-size="8.8" text-anchor="middle" fill="'+(on ? "#5a4a3a" : "#9a927f")+'">'+decadeLabel(i)+'</text>';
+    d += '</g>';
+  });
+  d += '</svg>';
+  const dens = el("div");
+  dens.innerHTML = d;
+  dens.querySelectorAll("g[data-dec]").forEach(node=>{
+    node.addEventListener("click", ()=> { periodFilter = PERIODS[+node.dataset.dec]; document.getElementById("period").value = periodFilter; applyFilter(); });
+  });
+  sheet.appendChild(dens);
+  sheet.appendChild(el("div","kv","峰值在 <b>"+PERIODS[peak]+"</b>，全市 <b>"+counts[peak]+"</b> 处点位同时在花；到 "+PERIODS[6]+" 仍有 <b>"+counts[6]+"</b> 处在花（牡丹、花毛茛、晚丁香接力），赏花季实际可延续两个月。"));
+
+  /* ---- 物候梯度 ---- */
+  sheet.appendChild(el("h3","sec","<i>◈</i>物候梯度：城区早、远郊晚，但距离只是代理变量"));
+  const xs = SPOTS.map(distFromCenter), ys = SPOTS.map(startDecade);
+  const n = SPOTS.length;
+  const mx = xs.reduce((a,b)=>a+b,0)/n, my = ys.reduce((a,b)=>a+b,0)/n;
+  let cov = 0, vx = 0, vy = 0;
+  for(let i=0;i<n;i++){ cov += (xs[i]-mx)*(ys[i]-my); vx += (xs[i]-mx)**2; vy += (ys[i]-my)**2; }
+  const slope = cov / vx, r = cov / Math.sqrt(vx*vy);
+  const maxD = 70, SW = 440, SH = 200, pl = 34, pr = 12, pt = 12, pb = 28;
+  const px = d => pl + Math.min(d,maxD)/maxD*(SW-pl-pr);
+  const py = v => SH - pb - v/6*(SH-pt-pb);
+  let sc = '<svg class="chart" viewBox="0 0 '+SW+' '+SH+'" xmlns="http://www.w3.org/2000/svg">';
+  for(let i=0;i<=6;i++){
+    sc += '<line x1="'+pl+'" y1="'+py(i)+'" x2="'+(SW-pr)+'" y2="'+py(i)+'" stroke="#f1ecdf" stroke-width="0.8"/>';
+    sc += '<text x="'+(pl-6)+'" y="'+(py(i)+3)+'" font-size="9" text-anchor="end" fill="#8a8171">'+decadeLabel(i)+'</text>';
+  }
+  [0,20,40,60].forEach(d=>{
+    sc += '<text x="'+px(d)+'" y="'+(SH-12)+'" font-size="8.4" text-anchor="middle">'+d+' km</text>';
+  });
+  sc += '<text x="'+(SW-pr)+'" y="'+(SH-1)+'" font-size="7.6" text-anchor="end" fill="#b3ab99">距天安门直线距离</text>';
+  const x0 = 0, x1 = maxD;
+  sc += '<line x1="'+px(x0)+'" y1="'+py(slope*x0 + (my - slope*mx))+'" x2="'+px(x1)+'" y2="'+py(slope*x1 + (my - slope*mx))+'" stroke="#b7ad95" stroke-width="1.2" stroke-dasharray="3 3"/>';
+  SPOTS.forEach(s=>{
+    sc += '<circle cx="'+px(distFromCenter(s))+'" cy="'+py(startDecade(s))+'" r="3.1" fill="'+FC[s.c]+'" opacity=".9"><title>'+s.n+' · 起始 '+PERIODS[startDecade(s)]+' · 距市中心约 '+distFromCenter(s).toFixed(1)+' km</title></circle>';
+  });
+  sc += '</svg>';
+  sheet.appendChild(el("div","hint","横轴为到天安门的直线距离，纵轴为花期起始旬；圆点颜色对应花种，灰虚线为最小二乘线性拟合。"));
+  const scDiv = el("div");
+  scDiv.innerHTML = sc;
+  sheet.appendChild(scDiv);
+
+  const near = SPOTS.filter(s=> distFromCenter(s) <= 10);
+  const far = SPOTS.filter(s=> distFromCenter(s) >= 20);
+  const avg = arr => arr.reduce((a,s)=> a + startDecade(s), 0) / arr.length;
+  const nearAvg = near.length ? avg(near) : 0, farAvg = far.length ? avg(far) : 0;
+  sheet.appendChild(el("div","kv",
+    "距市中心 10 km 以内 <b>"+near.length+"</b> 处，平均起始于第 <b>"+nearAvg.toFixed(1)+"</b> 旬（约 "+decadeLabel(nearAvg)+"）；"+
+    "20 km 以外 <b>"+far.length+"</b> 处，平均第 <b>"+farAvg.toFixed(1)+"</b> 旬（约 "+decadeLabel(farAvg)+"），"+
+    "相差约 <b>"+(farAvg-nearAvg).toFixed(1)+"</b> 旬。距离与起始花期的相关系数 <b>r = "+r.toFixed(2)+"</b>。"));
+  sheet.appendChild(el("div","hint","机制上，城区热岛把花期推前，海拔把花期推后；图中也可见反例——戒台寺、香山这类高海拔点位（4 月下旬起）明显晚于同距离的平原点位（大兴梨花村 4 月上旬），说明海拔与品种对花期的解释力强于距离。"));
+
+  /* ---- 一日串联 ---- */
+  sheet.appendChild(el("h3","sec","<i>◈</i>一日串联：走得到的组合"));
+  sheet.appendChild(el("div","hint","按“组内任意两点直线 ≤ 3 km”组合，自动生成可一日串联的点位群；实际步行、骑行或公交请再核路线与耗时。"));
+  const used = new Set(), clusters = [];
+  SPOTS.slice().sort((a,b)=> distFromCenter(a) - distFromCenter(b)).forEach(s=>{
+    if(used.has(s.id)) return;
+    const group = [s]; used.add(s.id);
+    SPOTS.forEach(t=>{
+      if(used.has(t.id)) return;
+      if(group.every(m=> distanceKm(m.la,m.lo,t.la,t.lo) <= 3)){ group.push(t); used.add(t.id); }
+    });
+    if(group.length >= 2) clusters.push(group);
+  });
+  clusters.sort((a,b)=> b.length - a.length);
+  const cl = el("div","cl");
+  clusters.slice(0,6).forEach(group=>{
+    let maxPair = 0;
+    group.forEach(a=> group.forEach(b=>{ if(a!==b) maxPair = Math.max(maxPair, distanceKm(a.la,a.lo,b.la,b.lo)); }));
+    const item = el("div","cli");
+    item.innerHTML = "<b>"+group.map(s=>s.n).join(" · ")+"</b><span>"+group.length+" 处 · 最远两点直线约 "+maxPair.toFixed(1)+" km · 花期覆盖 "+decadeLabel(Math.min(...group.map(startDecade)))+"—"+decadeLabel(Math.max(...group.map(s=>Math.max(...s.bw))))+"</span>";
+    item.onclick = ()=>{
+      const b = L.latLngBounds(group.map(s=>[s.la, s.lo]));
+      map.fitBounds(b, {padding:[60,60], maxZoom:14});
+      select(group[0].id, true);
+    };
+    cl.appendChild(item);
+  });
+  sheet.appendChild(cl);
+  if(!clusters.length) sheet.appendChild(el("div","kv","3 km 内暂无第二个点位。"));
+
+  pagewrap.scrollTop = 0;
+  prog.style.width = "0%";
+}
+
+/* ==================== 关于本图 ==================== */
+function renderAbout(){
+  sheet.innerHTML = "";
+  sheet.appendChild(el("h2",null,"关于本图"));
+  const sub = el("div","subline");
+  sub.innerHTML = '<span>北京春日赏花指南</span><span>｜</span><span>26 处赏花地 · 花期时序</span>';
+  sheet.appendChild(sub);
+  sheet.appendChild(el("div","rule"));
+
+  sheet.appendChild(el("h3","sec","<i>◈</i>解决什么问题"));
+  sheet.appendChild(el("div","kv","北京城区与近郊的 26 处赏花地，花期从 3 月上旬的山桃、梅花一路排到 5 月上旬的牡丹、二月兰。要回答的是“什么时候、去哪儿、看什么花”——把<b>花种</b>、<b>花期（按旬）</b>、<b>地点</b>做成可筛选的三元检索，每个点位再配一页可读的图文说明。"));
+
+  sheet.appendChild(el("h3","sec","<i>◈</i>数据与来源"));
+  sheet.appendChild(ul([
+    "赏花地名单与花期：<b>北京市园林绿化局</b> 2026 年春季赏花片区推荐、<b>首都之窗</b>《春日赏花预告》、新京报市属公园花讯报道",
+    "点位坐标与地址：<b>高德地图地理编码</b>（GCJ-02），整理于 2026 年 12 月",
+    "花卉科普：园林园艺公开资料整理"
+  ]));
+
+  sheet.appendChild(el("h3","sec","<i>◈</i>坐标系与底图"));
+  sheet.appendChild(el("div","kv","点位为 <b>GCJ-02</b> 坐标，底图为<b>高德地图</b>（同一基准），缩放至 12 级以上可定位到公园入口。图面仅覆盖北京市域。"));
+
+  sheet.appendChild(el("h3","sec","<i>◈</i>符号与制图"));
+  sheet.appendChild(ul([
+    "<b>分类符号</b>：圆点颜色表示花种，不用颜色表达数量，避免误读为分级统计",
+    "<b>花期刻度</b>：文档页内 7 段“旬”刻度条，标出该点的可观赏区间",
+    "<b>辅助要素</b>：主副标题、图例、比例尺、底图与数据来源年份均在图面或图内"
+  ]));
+
+  sheet.appendChild(el("h3","sec","<i>◈</i>技术栈与署名"));
+  sheet.appendChild(el("div","kv","Leaflet 1.9 + 原生 JavaScript 单文件；高德底图；图片本地化存放并压缩。"));
+  sheet.appendChild(el("div","foot","制图：仲彬（中国科学院水生生物研究所 · 202628011937007）｜Leaflet + 高德底图 + AI 协作制图（Vibe Mapping）｜2026 年 12 月"));
+
+  const tags = el("div","tags");
+  ["Leaflet","GCJ-02","单文件 HTML","26 处点位"].forEach(t=> tags.appendChild(el("span","tag",t)));
+  sheet.appendChild(tags);
+  pagewrap.scrollTop = 0;
+  prog.style.width = "0%";
+}
+
+/* 初始化 */
+if(window.innerWidth <= 900){
+  legend.classList.add("collapsed");
+  document.getElementById("lgArrow").textContent = "展开";
+}
+applyFilter();
+const hashId = location.hash.replace("#","");
+select(SPOTS.some(s=>s.id === hashId) ? hashId : "yuyuantan", true);
+document.getElementById("aboutBtn").onclick = ()=>{ setTab("about"); renderAbout(); };
+document.getElementById("tabs").onclick = (e)=>{
+  const t = e.target.closest(".tab");
+  if(!t) return;
+  const v = t.dataset.v;
+  if(v === "timeline"){ setTab("timeline"); renderTimeline(); }
+  else if(v === "about"){ setTab("about"); renderAbout(); }
+  else { if(current) renderDoc(current); else setTab("detail"); }
+};
+</script>
+</body>
+</html>
