@@ -3,7 +3,9 @@
 > 中国科学院大学《现代地图学 · 互联网地图学》2026 课程实践作业
 > 主题：**北京市 36 处赏花地 · 18 个花种 · 3 月上旬—5 月上旬花期时序交互地图**
 
-- **在线访问**：<https://4mn7kd32nn0vp.doubao.link/app/app_17k80fn7hj7>
+- **在线访问**：<https://zbbb-rgb.github.io/beijing-spring-blossom-map/>（GitHub Pages）
+- **备用访问**：<https://4mn7kd32nn0vp.doubao.link/app/app_17k80fn7hj7>
+- **源码仓库**：<https://github.com/zbbb-rgb/beijing-spring-blossom-map>
 - **作者**：仲彬（学号 202628011937007 / 中国科学院水生生物研究所）
 - **提交 Issue**：`2026-202628011937007-仲彬-北京春日赏花地与花期时序交互地图`
 
@@ -62,7 +64,7 @@
 
 ```
 .
-├── 北京春日赏花地图.html   # 单文件作品（入口）
+├── index.html              # 单文件作品（入口，GitHub Pages 首页）
 ├── assets/                 # 56 张点位实景照片（已压缩）
 ├── data/spots.json         # 36 条点位结构化数据与元信息
 └── README.md
@@ -89,6 +91,6 @@
 
 ## 9. 复现与部署
 
-1. 本地直接双击 `北京春日赏花地图.html` 即可运行（图片用相对路径 `assets/…`，需与 HTML 同级）。
+1. 本地直接双击 `index.html` 即可运行（图片用相对路径 `assets/…`，需与 HTML 同级）。
 2. 发布到 GitHub Pages：把本目录推到仓库，开启 Pages（`main` 分支根目录），访问 `https://<username>.github.io/<repo>/`。
 3. 更新数据：编辑 HTML 内 `const SPOTS` 数组，或改 `data/spots.json` 后按同一 Schema 回填；甘特图、密度柱、散点与聚类会自动重算。
